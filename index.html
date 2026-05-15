@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AKKPT — Sistem Keselamatan</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;600;700&family=Orbitron:wght@400;600;900&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --c:#00fff7;
+  --c2:#0af;
+  --c3:#006dff;
+  --g:#00ff88;
+  --r:#ff2244;
+  --bg:#02050f;
+  --panel:rgba(5,18,40,0.85);
+}
+
+html,body{
+  width:100%;min-height:100vh;
+  background:var(--bg);
+  font-family:'Rajdhani',sans-serif;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+  cursor:crosshair;
+}
+
+/* ── CANVAS BACKGROUND ── */
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+
+/* ── SCANLINES ── */
+.scanlines{
+  position:fixed;inset:0;z-index:1;pointer-events:none;
+  background:repeating-linear-gradient(
+    0deg,
+    transparent,transparent 2px,
+    rgba(0,255,247,0.015) 2px,rgba(0,255,247,0.015) 4px
+  );
+}
+
+/* ── VIGNETTE ── */
+.vignette{
+  position:fixed;inset:0;z-index:2;pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,10,0.85) 100%);
+}
+
+/* ── FLOATING PARTICLES (CSS) ── */
+.particles{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;}
+.p{
+  position:absolute;width:2px;height:2px;
+  background:var(--c);border-radius:50%;
+  animation:float-p linear infinite;
+  opacity:0;
+}
+@keyframes float-p{
+  0%{opacity:0;transform:translateY(100vh) scale(0)}
+  10%{opacity:0.8}
+  90%{opacity:0.4}
+  100%{opacity:0;transform:translateY(-20px) scale(1.5)}
+}
+
+/* ── MAIN WRAPPER ── */
+.wrap{
+  position:relative;z-index:10;
+  width:420px;padding:0 12px;
+  animation:boot 1.2s cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes boot{
+  0%{opacity:0;transform:scale(0.85) translateY(30px)}
+  100%{opacity:1;transform:scale(1) translateY(0)}
+}
+
+/* ── TOP STATUS BAR ── */
+.statusbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0 4px;margin-bottom:10px;
+  font-family:'Orbitron',monospace;font-size:9px;
+  color:rgba(0,255,247,0.4);letter-spacing:2px;
+}
+.statusbar .blink{animation:blink 1.5s step-end infinite;}
+@keyframes blink{50%{opacity:0}}
+
+/* ── HOLOGRAM FRAME ── */
+.holo-frame{
+  position:relative;
+  background:var(--panel);
+  border:1px solid rgba(0,255,247,0.25);
+  border-radius:4px;
+  padding:30px 28px 32px;
+  backdrop-filter:blur(20px);
+  box-shadow:
+    0 0 0 1px rgba(0,255,247,0.05),
+    0 0 40px rgba(0,255,247,0.08),
+    0 0 80px rgba(0,100,255,0.06),
+    inset 0 0 40px rgba(0,255,247,0.03);
+}
+
+/* top glow line */
+.holo-frame::before{
+  content:'';position:absolute;top:-1px;left:10%;right:10%;height:1px;
+  background:linear-gradient(90deg,transparent,var(--c),transparent);
+  box-shadow:0 0 12px var(--c);
+  animation:line-pulse 3s ease-in-out infinite;
+}
+@keyframes line-pulse{
+  0%,100%{opacity:0.4;left:20%;right:20%}
+  50%{opacity:1;left:5%;right:5%}
+}
+
+/* bottom glow line */
+.holo-frame::after{
+  content:'';position:absolute;bottom:-1px;left:10%;right:10%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,100,255,0.8),transparent);
+  box-shadow:0 0 10px var(--c3);
+  animation:line-pulse 3s ease-in-out infinite reverse;
+}
+
+/* ── CORNER BRACKETS ── */
+.corner{position:absolute;width:20px;height:20px;}
+.corner::before,.corner::after{content:'';position:absolute;background:var(--c);box-shadow:0 0 6px var(--c);}
+.corner::before{width:100%;height:1.5px;top:0}
+.corner::after{width:1.5px;height:100%;top:0}
+.corner.tl{top:-1px;left:-1px}
+.corner.tr{top:-1px;right:-1px;transform:scaleX(-1)}
+.corner.bl{bottom:-1px;left:-1px;transform:scaleY(-1)}
+.corner.br{bottom:-1px;right:-1px;transform:scale(-1)}
+
+/* ── LOGO ── */
+.logo-section{text-align:center;margin-bottom:24px;position:relative;}
+
+.logo-ring{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:90px;height:90px;position:relative;margin-bottom:12px;
+}
+
+.logo-ring svg{position:absolute;inset:0;width:100%;height:100%;animation:spin-slow 12s linear infinite;}
+@keyframes spin-slow{to{transform:rotate(360deg)}}
+
+.logo-ring svg.rev{animation:spin-slow 8s linear infinite reverse;}
+
+.logo-inner{
+  font-family:'Orbitron',monospace;font-weight:900;
+  font-size:18px;color:var(--c);
+  text-shadow:0 0 10px var(--c),0 0 25px var(--c),0 0 50px rgba(0,255,247,0.4);
+  letter-spacing:2px;z-index:1;position:relative;
+}
+
+.logo-name{
+  font-family:'Orbitron',monospace;font-size:8px;
+  color:rgba(0,255,247,0.5);letter-spacing:5px;
+  text-transform:uppercase;
+}
+
+/* ── HEADER ── */
+.hdr{text-align:center;margin-bottom:22px;}
+.hdr h1{
+  font-family:'Orbitron',monospace;font-size:16px;font-weight:600;
+  color:var(--c);letter-spacing:5px;margin-bottom:5px;
+  text-shadow:0 0 15px var(--c);
+}
+.hdr p{font-size:12px;color:rgba(0,255,247,0.35);letter-spacing:2px;}
+
+/* ── DOTS ── */
+.dots-row{
+  display:flex;justify-content:center;gap:12px;
+  margin-bottom:26px;position:relative;
+}
+.dots-row::before{
+  content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  width:160px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,255,247,0.1),transparent);
+}
+.dot{
+  width:13px;height:13px;border-radius:50%;
+  border:1.5px solid rgba(0,255,247,0.2);
+  background:transparent;
+  transition:all 0.25s ease;
+  position:relative;
+}
+.dot.on{
+  background:var(--c);
+  border-color:var(--c);
+  box-shadow:0 0 8px var(--c),0 0 20px rgba(0,255,247,0.5),0 0 40px rgba(0,255,247,0.2);
+}
+.dot.on::after{
+  content:'';position:absolute;inset:-4px;border-radius:50%;
+  border:1px solid rgba(0,255,247,0.3);
+  animation:ripple-dot 1s ease-out forwards;
+}
+@keyframes ripple-dot{
+  0%{transform:scale(0.5);opacity:1}
+  100%{transform:scale(2);opacity:0}
+}
+.dot.err{
+  background:var(--r);border-color:var(--r);
+  box-shadow:0 0 8px var(--r),0 0 20px rgba(255,34,68,0.4);
+  animation:shake-d 0.4s ease;
+}
+@keyframes shake-d{
+  0%,100%{transform:translateX(0)}
+  25%{transform:translateX(-4px)}
+  75%{transform:translateX(4px)}
+}
+
+/* ── KEYPAD ── */
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+
+.k{
+  background:rgba(0,255,247,0.03);
+  border:1px solid rgba(0,255,247,0.12);
+  border-radius:6px;
+  color:rgba(0,255,247,0.85);
+  font-family:'Orbitron',monospace;
+  font-size:20px;font-weight:600;
+  padding:16px 0;
+  cursor:pointer;
+  text-align:center;
+  transition:all 0.1s ease;
+  position:relative;overflow:hidden;
+  user-select:none;
+  letter-spacing:1px;
+}
+.k::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(0,255,247,0.08),transparent);
+  opacity:0;transition:opacity 0.15s;
+}
+.k::after{
+  content:'';position:absolute;
+  top:50%;left:50%;width:0;height:0;
+  background:radial-gradient(circle,rgba(0,255,247,0.25) 0%,transparent 70%);
+  transform:translate(-50%,-50%);
+  transition:width 0.3s,height 0.3s,opacity 0.3s;opacity:0;
+}
+.k:hover{
+  background:rgba(0,255,247,0.07);
+  border-color:rgba(0,255,247,0.4);
+  color:var(--c);
+  box-shadow:0 0 15px rgba(0,255,247,0.12),inset 0 0 15px rgba(0,255,247,0.05);
+  transform:translateY(-1px);
+}
+.k:hover::before{opacity:1}
+.k:active,.k.tap{
+  transform:scale(0.93);
+  background:rgba(0,255,247,0.12);
+  border-color:var(--c);
+  box-shadow:0 0 20px rgba(0,255,247,0.25);
+}
+.k:active::after,.k.tap::after{width:120px;height:120px;opacity:1}
+.k.sp{
+  font-size:10px;font-weight:400;
+  color:rgba(0,255,247,0.3);letter-spacing:3px;
+}
+.k.sp:hover{color:var(--c)}
+
+/* ── DIVIDER ── */
+.div-line{
+  height:1px;margin:20px 0;
+  background:linear-gradient(90deg,transparent,rgba(0,255,247,0.12),transparent);
+}
+
+/* ── STATUS SCREENS ── */
+.screen{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:280px;text-align:center;}
+.screen.show{display:flex;animation:fadeIn 0.5s ease both}
+@keyframes fadeIn{from{opacity:0;transform:scale(0.92)}to{opacity:1;transform:scale(1)}}
+
+/* Loading */
+.ld-wrap{position:relative;width:100px;height:100px;margin-bottom:24px;}
+.ld-ring{
+  position:absolute;inset:0;border-radius:50%;
+  border:2px solid transparent;
+}
+.ld-ring.r1{border-top-color:var(--c);animation:spin 1s linear infinite;}
+.ld-ring.r2{inset:8px;border-right-color:var(--c2);opacity:0.7;animation:spin 1.5s linear infinite reverse;}
+.ld-ring.r3{inset:16px;border-bottom-color:var(--c3);opacity:0.5;animation:spin 2s linear infinite;}
+.ld-center{
+  position:absolute;inset:28px;border-radius:50%;
+  background:rgba(0,255,247,0.05);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'Orbitron',monospace;font-size:9px;color:var(--c);
+  animation:blink 0.8s step-end infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.ld-text{font-family:'Orbitron',monospace;font-size:11px;color:var(--c);letter-spacing:4px;margin-bottom:8px;}
+.ld-sub{font-size:11px;color:rgba(0,255,247,0.3);letter-spacing:2px;animation:blink 1.2s step-end infinite;}
+
+/* Success */
+.ok-ring{
+  width:100px;height:100px;position:relative;margin-bottom:24px;
+}
+.ok-ring svg{position:absolute;inset:0;animation:spin-slow 6s linear infinite;}
+.ok-check{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:38px;color:var(--g);
+  text-shadow:0 0 20px var(--g),0 0 40px rgba(0,255,136,0.5);
+  animation:pop 0.4s cubic-bezier(.16,1,.3,1) both;
+}
+@keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+
+.ok-title{
+  font-family:'Orbitron',monospace;font-size:15px;font-weight:600;
+  color:var(--g);letter-spacing:4px;
+  text-shadow:0 0 15px var(--g),0 0 30px rgba(0,255,136,0.3);
+  margin-bottom:8px;
+}
+.ok-sub{font-size:14px;color:rgba(0,255,136,0.5);letter-spacing:1px;margin-bottom:6px;}
+.ok-sub2{font-size:11px;color:rgba(0,255,136,0.3);letter-spacing:2px;margin-bottom:28px;}
+
+/* Error */
+.er-ring{
+  width:100px;height:100px;position:relative;margin-bottom:24px;
+  animation:shake-big 0.5s ease;
+}
+@keyframes shake-big{
+  0%,100%{transform:translateX(0)}
+  20%{transform:translateX(-10px)}
+  40%{transform:translateX(10px)}
+  60%{transform:translateX(-6px)}
+  80%{transform:translateX(6px)}
+}
+.er-x{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:36px;color:var(--r);
+  text-shadow:0 0 20px var(--r),0 0 40px rgba(255,34,68,0.4);
+}
+.er-title{
+  font-family:'Orbitron',monospace;font-size:15px;font-weight:600;
+  color:var(--r);letter-spacing:4px;
+  text-shadow:0 0 15px var(--r);
+  margin-bottom:8px;
+}
+.er-sub{font-size:14px;color:rgba(255,34,68,0.5);letter-spacing:1px;margin-bottom:28px;}
+
+/* Reset btn */
+.rbtn{
+  background:transparent;
+  border:1px solid rgba(0,255,247,0.2);
+  border-radius:4px;
+  color:rgba(0,255,247,0.4);
+  font-family:'Orbitron',monospace;
+  font-size:10px;letter-spacing:3px;
+  padding:12px 28px;
+  cursor:pointer;
+  transition:all 0.2s;
+  position:relative;overflow:hidden;
+}
+.rbtn::before{
+  content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(0,255,247,0.08),transparent);
+  transition:left 0.4s;
+}
+.rbtn:hover{
+  border-color:var(--c);color:var(--c);
+  box-shadow:0 0 15px rgba(0,255,247,0.15);
+}
+.rbtn:hover::before{left:100%}
+
+/* ── BOTTOM BAR ── */
+.btmbar{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0 4px;margin-top:10px;
+  font-family:'Orbitron',monospace;font-size:8px;
+  color:rgba(0,255,247,0.2);letter-spacing:2px;
+}
+
+/* ── HOLOGRAM FLICKER ── */
+@keyframes flicker{
+  0%,95%,100%{opacity:1}
+  96%{opacity:0.85}
+  97%{opacity:1}
+  98%{opacity:0.9}
+  99%{opacity:1}
+}
+.holo-frame{animation:flicker 8s infinite;}
+</style>
+</head>
+<body>
+
+<!-- Particle canvas -->
+<canvas id="bg-canvas"></canvas>
+<div class="scanlines"></div>
+<div class="vignette"></div>
+<div class="particles" id="particles"></div>
+
+<div class="wrap">
+
+  <div class="statusbar">
+    <span>◈ SYS:ONLINE</span>
+    <span class="blink">▶ ARMED</span>
+    <span id="clock">00:00:00</span>
+  </div>
+
+  <div class="holo-frame">
+    <div class="corner tl"></div>
+    <div class="corner tr"></div>
+    <div class="corner bl"></div>
+    <div class="corner br"></div>
+
+    <!-- LOGO -->
+    <div class="logo-section">
+      <div class="logo-ring">
+        <!-- Outer spinning ring -->
+        <svg viewBox="0 0 90 90" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="45" cy="45" r="42" stroke="rgba(0,255,247,0.15)" stroke-width="1"/>
+          <circle cx="45" cy="45" r="42" stroke="url(#g1)" stroke-width="1.5" stroke-dasharray="60 204" stroke-linecap="round"/>
+          <circle cx="45" cy="45" r="42" stroke="url(#g2)" stroke-width="1" stroke-dasharray="20 244" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="90" y2="90" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#00fff7"/>
+              <stop offset="1" stop-color="#006dff"/>
+            </linearGradient>
+            <linearGradient id="g2" x1="90" y1="0" x2="0" y2="90" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#00fff7" stop-opacity="0.5"/>
+              <stop offset="1" stop-color="transparent"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <!-- Inner reverse ring -->
+        <svg class="rev" viewBox="0 0 90 90" fill="none" style="position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)">
+          <circle cx="37" cy="37" r="34" stroke="rgba(0,100,255,0.2)" stroke-width="1"/>
+          <circle cx="37" cy="37" r="34" stroke="#006dff" stroke-width="1" stroke-dasharray="30 184" stroke-linecap="round" opacity="0.6"/>
+        </svg>
+        <div class="logo-inner">AKKPT</div>
+      </div>
+      <div class="logo-name">Sistem Kawalan Keselamatan</div>
+    </div>
+
+    <div class="div-line"></div>
+
+    <!-- KEYPAD VIEW -->
+    <div id="mainView">
+      <div class="hdr">
+        <h1>ENTER PASSCODE</h1>
+        <p>Masukkan 6-digit kod keselamatan anda</p>
+      </div>
+
+      <div class="dots-row" id="dots">
+        <div class="dot" id="d0"></div>
+        <div class="dot" id="d1"></div>
+        <div class="dot" id="d2"></div>
+        <div class="dot" id="d3"></div>
+        <div class="dot" id="d4"></div>
+        <div class="dot" id="d5"></div>
+      </div>
+
+      <div class="kp">
+        <button class="k" onclick="press('1')">1</button>
+        <button class="k" onclick="press('2')">2</button>
+        <button class="k" onclick="press('3')">3</button>
+        <button class="k" onclick="press('4')">4</button>
+        <button class="k" onclick="press('5')">5</button>
+        <button class="k" onclick="press('6')">6</button>
+        <button class="k" onclick="press('7')">7</button>
+        <button class="k" onclick="press('8')">8</button>
+        <button class="k" onclick="press('9')">9</button>
+        <button class="k sp" onclick="doCLR(this)">CLR</button>
+        <button class="k" onclick="press('0')">0</button>
+        <button class="k sp" onclick="doDEL(this)">DEL</button>
+      </div>
+    </div>
+
+    <!-- LOADING -->
+    <div class="screen" id="loadView">
+      <div class="ld-wrap">
+        <div class="ld-ring r1"></div>
+        <div class="ld-ring r2"></div>
+        <div class="ld-ring r3"></div>
+        <div class="ld-center">...</div>
+      </div>
+      <div class="ld-text">MEMPROSES</div>
+      <div class="ld-sub">Mengesahkan identiti...</div>
+    </div>
+
+    <!-- SUCCESS -->
+    <div class="screen" id="okView">
+      <div class="ok-ring">
+        <svg viewBox="0 0 100 100" fill="none">
+          <circle cx="50" cy="50" r="47" stroke="#00ff88" stroke-width="1.5" stroke-dasharray="50 246" stroke-linecap="round" opacity="0.6"/>
+          <circle cx="50" cy="50" r="47" stroke="#00ff88" stroke-width="1" stroke-dasharray="15 281" stroke-linecap="round" opacity="0.3"/>
+        </svg>
+        <div class="ok-check">✓</div>
+      </div>
+      <div class="ok-title">AKSES DIBENARKAN</div>
+      <div class="ok-sub">✦ Tahniah, Kata Laluan Anda Betul ✦</div>
+      <div class="ok-sub2">Sistem aktif · Selamat datang</div>
+      <button class="rbtn" onclick="doReset()">[ KELUAR SISTEM ]</button>
+    </div>
+
+    <!-- ERROR -->
+    <div class="screen" id="errView">
+      <div class="er-ring">
+        <svg viewBox="0 0 100 100" fill="none" style="position:absolute;inset:0;width:100%;height:100%">
+          <circle cx="50" cy="50" r="47" stroke="#ff2244" stroke-width="1.5" stroke-dasharray="80 216" stroke-linecap="round" opacity="0.6"/>
+        </svg>
+        <div class="er-x">✕</div>
+      </div>
+      <div class="er-title">AKSES DITOLAK</div>
+      <div class="er-sub">⚠ Kata Laluan Salah</div>
+      <button class="rbtn" onclick="doReset()">[ CUBA SEMULA ]</button>
+    </div>
+
+  </div>
+
+  <div class="btmbar">
+    <span>ENC:AES-256</span>
+    <span class="blink">● LIVE</span>
+    <span>v2.4.1</span>
+  </div>
+
+</div>
+
+<script>
+/* ── CLOCK ── */
+function tick(){
+  const n=new Date();
+  document.getElementById('clock').textContent=
+    String(n.getHours()).padStart(2,'0')+':'+
+    String(n.getMinutes()).padStart(2,'0')+':'+
+    String(n.getSeconds()).padStart(2,'0');
+}
+tick();setInterval(tick,1000);
+
+/* ── CANVAS PARTICLES / GRID ── */
+const cv=document.getElementById('bg-canvas');
+const ctx=cv.getContext('2d');
+let W,H;
+
+function resize(){
+  W=cv.width=window.innerWidth;
+  H=cv.height=window.innerHeight;
+}
+resize();
+window.addEventListener('resize',resize);
+
+const pts=Array.from({length:60},()=>({
+  x:Math.random()*1000,y:Math.random()*800,
+  vx:(Math.random()-.5)*0.3,vy:(Math.random()-.5)*0.3,
+  r:Math.random()*1.5+0.5,a:Math.random()
+}));
+
+function drawBG(){
+  ctx.clearRect(0,0,W,H);
+
+  /* grid */
+  ctx.strokeStyle='rgba(0,255,247,0.03)';
+  ctx.lineWidth=1;
+  const gs=50;
+  for(let x=0;x<W;x+=gs){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}
+  for(let y=0;y<H;y+=gs){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+
+  /* center glow */
+  const grd=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.min(W,H)*0.5);
+  grd.addColorStop(0,'rgba(0,180,255,0.04)');
+  grd.addColorStop(0.5,'rgba(0,100,255,0.02)');
+  grd.addColorStop(1,'transparent');
+  ctx.fillStyle=grd;
+  ctx.fillRect(0,0,W,H);
+
+  /* floating dots */
+  pts.forEach(p=>{
+    p.x+=p.vx;p.y+=p.vy;
+    if(p.x<0||p.x>W)p.vx*=-1;
+    if(p.y<0||p.y>H)p.vy*=-1;
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle=`rgba(0,255,247,${p.a*0.3})`;
+    ctx.fill();
+  });
+
+  requestAnimationFrame(drawBG);
+}
+drawBG();
+
+/* ── CSS FLOATING PARTICLES ── */
+const pc=document.getElementById('particles');
+for(let i=0;i<25;i++){
+  const p=document.createElement('div');
+  p.className='p';
+  p.style.cssText=`
+    left:${Math.random()*100}%;
+    animation-duration:${6+Math.random()*10}s;
+    animation-delay:${Math.random()*10}s;
+    opacity:${0.3+Math.random()*0.5};
+    width:${1+Math.random()*2}px;
+    height:${1+Math.random()*2}px;
+  `;
+  pc.appendChild(p);
+}
+
+/* ── PASSCODE LOGIC ── */
+const PW='220362';
+let inp='';
+
+function updateDots(){
+  for(let i=0;i<6;i++){
+    const d=document.getElementById('d'+i);
+    d.className='dot'+(i<inp.length?' on':'');
+  }
+}
+
+function press(n){
+  if(inp.length>=6)return;
+  // ripple
+  const btn=event.currentTarget;
+  btn.classList.add('tap');
+  setTimeout(()=>btn.classList.remove('tap'),200);
+  inp+=n;updateDots();
+  if(inp.length===6)setTimeout(verify,350);
+}
+
+function doCLR(b){
+  b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),200);
+  inp='';updateDots();
+}
+
+function doDEL(b){
+  b.classList.add('tap');setTimeout(()=>b.classList.remove('tap'),200);
+  inp=inp.slice(0,-1);updateDots();
+}
+
+function show(id){
+  document.getElementById('mainView').style.display='none';
+  ['loadView','okView','errView'].forEach(x=>{
+    document.getElementById(x).classList.remove('show');
+  });
+  document.getElementById(id).classList.add('show');
+}
+
+function verify(){
+  show('loadView');
+  setTimeout(()=>{
+    if(inp===PW){
+      show('okView');
+    } else {
+      for(let i=0;i<6;i++)document.getElementById('d'+i).className='dot err';
+      setTimeout(()=>show('errView'),500);
+    }
+  },2000);
+}
+
+function doReset(){
+  inp='';updateDots();
+  ['loadView','okView','errView'].forEach(x=>{
+    document.getElementById(x).classList.remove('show');
+  });
+  document.getElementById('mainView').style.display='block';
+}
+
+document.addEventListener('keydown',e=>{
+  if(e.key>='0'&&e.key<='9')press(e.key);
+  else if(e.key==='Backspace')doDEL({classList:{add:()=>{},remove:()=>{}}});
+  else if(e.key==='Escape')doCLR({classList:{add:()=>{},remove:()=>{}}});
+});
+</script>
+</body>
+</html>
